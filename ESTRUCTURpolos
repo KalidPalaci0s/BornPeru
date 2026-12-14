@@ -1,1 +1,361 @@
+@startuml
+!include <C4/C4_Context>
 
+title System Context Diagram
+
+Person(user, "End User", "Monitors the device")
+Person(admin, "Administrator", "Manages the system")
+
+System(iot, "SYSTEM_NAME", "IoT Solution")
+
+Rel(user, iot, "Monitors and controls")
+Rel(admin, iot, "Manages and configures")
+
+SHOW_LEGEND()
+@enduml
+------------------------------------------------------------
+@startuml
+!include <C4/C4_Container>
+
+title Container Diagram - IoT Solution
+
+Person(user, "End User", "Monitors the device")
+Person(admin, "Administrator", "Manages devices")
+
+System_Boundary(system, "IoT Monitoring System") {
+
+    Container(mobile, "Mobile Application",
+    "Ionic / Angular",
+    "Monitors and controls devices")
+
+    Container(web, "Web Application",
+    "Angular",
+    "Manages devices and configurations")
+
+    Container(api, "Backend API",
+    "Spring Boot",
+    "Processes measurements and business rules")
+
+    ContainerDb(db, "Database",
+    "PostgreSQL",
+    "Stores measurements and device states")
+
+    Container(embedded, "Embedded Application",
+    "ESP32 / Arduino C++",
+    "Reads sensors and controls actuators")
+}
+
+Rel(user, mobile, "Uses")
+Rel(admin, web, "Uses")
+
+Rel(mobile, api, "Consults data and sends commands", "HTTPS/REST")
+Rel(web, api, "Manages devices", "HTTPS/REST")
+
+Rel(embedded, api, "Sends telemetry and queries commands", "HTTPS/REST")
+Rel(api, db, "Reads and stores data", "SQL")
+
+SHOW_LEGEND()
+@enduml
+
+--------------------------------------------------------
+@startuml
+!include <C4/C4_Component>
+
+title Embedded Application - Component Diagram
+
+Container_Boundary(embedded, "Embedded Application") {
+
+    Component(sensor, "Sensor",
+    "Arduino C++",
+    "Reads physical measurements")
+
+    Component(device, "Device Controller",
+    "Arduino C++",
+    "Evaluates measurements and operation modes")
+
+    Component(actuator, "Actuator",
+    "Arduino C++",
+    "Executes control commands")
+
+    Component(logger, "Serial Monitor",
+    "Arduino Serial",
+    "Reports measurements and device states")
+}
+
+Rel(device, sensor, "Reads measurements")
+Rel(device, actuator, "Controls")
+Rel(device, logger, "Reports state")
+
+SHOW_LEGEND()
+@enduml
+
+-----------------------------------------------------------------
+@startuml
+
+title IoT Device - Class Diagram
+
+abstract class Sensor {
+    +begin(): void
+    +read(): float
+}
+
+abstract class Actuator {
+    +begin(): void
+    +setState(enabled: bool): void
+}
+
+class LevelSensor {
+    -pin: int
+    +LevelSensor(pin: int)
+    +begin(): void
+    +read(): float
+}
+
+class AlertActuator {
+    -pin: int
+    +AlertActuator(pin: int)
+    +begin(): void
+    +setState(enabled: bool): void
+}
+
+enum OperationMode {
+    NORMAL
+    ALERT
+}
+
+class Device {
+    -sensor: LevelSensor
+    -actuator: AlertActuator
+    -mode: OperationMode
+    -lastSample: unsigned long
+    +Device()
+    +setup(): void
+    +loop(): void
+    -evaluateMode(level: float): OperationMode
+    -updateActuator(): void
+    -reportState(level: float): void
+}
+
+Sensor <|-- LevelSensor
+Actuator <|-- AlertActuator
+
+Device "1" *-- "1" LevelSensor
+Device "1" *-- "1" AlertActuator
+Device --> OperationMode
+
+@enduml
+
+-------------------------------------------------------
+/**
+ * @file sketch.ino
+ * @brief IoT level monitoring and alert system.
+ * @author Kalid Palacios
+ * @studentCode u201913639
+ */
+
+#include <Arduino.h>
+
+// Hardware configuration
+constexpr int SENSOR_PIN = 34;
+constexpr int LED_PIN = 26;
+
+// Device configuration
+constexpr float ALERT_THRESHOLD = 80.0;
+constexpr unsigned long SAMPLE_INTERVAL = 1000;
+
+// Operation modes
+enum class OperationMode {
+    NORMAL,
+    ALERT
+};
+
+// Base sensor abstraction
+class Sensor {
+public:
+    virtual void begin() = 0;
+    virtual float read() = 0;
+    virtual ~Sensor() = default;
+};
+
+// Base actuator abstraction
+class Actuator {
+public:
+    virtual void begin() = 0;
+    virtual void setState(bool enabled) = 0;
+    virtual ~Actuator() = default;
+};
+
+// Level sensor implementation
+class LevelSensor : public Sensor {
+private:
+    int pin;
+
+public:
+    LevelSensor(int pin) : pin(pin) {}
+
+    void begin() override {
+        pinMode(pin, INPUT);
+        analogReadResolution(12);
+    }
+
+    float read() override {
+        int rawValue = analogRead(pin);
+
+        return rawValue * 100.0f / 4095.0f;
+    }
+};
+
+// Alert actuator implementation
+class AlertActuator : public Actuator {
+private:
+    int pin;
+
+public:
+    AlertActuator(int pin) : pin(pin) {}
+
+    void begin() override {
+        pinMode(pin, OUTPUT);
+        setState(false);
+    }
+
+    void setState(bool enabled) override {
+        digitalWrite(pin, enabled ? HIGH : LOW);
+    }
+};
+
+// Device controller
+class Device {
+private:
+    LevelSensor sensor;
+    AlertActuator actuator;
+    OperationMode mode;
+    unsigned long lastSample;
+
+    OperationMode evaluateMode(float level) {
+        if (level >= ALERT_THRESHOLD) {
+            return OperationMode::ALERT;
+        }
+
+        return OperationMode::NORMAL;
+    }
+
+    void updateActuator() {
+        actuator.setState(
+            mode == OperationMode::ALERT
+        );
+    }
+
+    void reportState(float level) {
+        Serial.printf("Level: %.2f %%", level);
+
+        Serial.print(" | Mode: ");
+
+        Serial.println(
+            mode == OperationMode::ALERT
+                ? "ALERT"
+                : "NORMAL"
+        );
+    }
+
+public:
+    Device()
+        : sensor(SENSOR_PIN),
+          actuator(LED_PIN),
+          mode(OperationMode::NORMAL),
+          lastSample(0) {}
+
+    void setup() {
+        Serial.begin(115200);
+
+        Serial.println("====================");
+        Serial.println("Company: COMPANY_NAME");
+        Serial.println("IoT Monitoring System");
+        Serial.println("Developer: Kalid Palacios");
+        Serial.println("Code: u201913639");
+        Serial.println("====================");
+
+        sensor.begin();
+        actuator.begin();
+    }
+
+    void loop() {
+        unsigned long now = millis();
+
+        if (now - lastSample < SAMPLE_INTERVAL) {
+            return;
+        }
+
+        lastSample = now;
+
+        float level = sensor.read();
+
+        mode = evaluateMode(level);
+
+        updateActuator();
+        reportState(level);
+    }
+};
+
+// Device instance
+Device device;
+
+void setup() {
+    device.setup();
+}
+
+void loop() {
+    device.loop();
+    delay(1);
+}
+
+-------------------------------------------------
+{
+  "version": 1,
+  "author": "Kalid Palacios",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot",
+      "top": 0,
+      "left": -150,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led",
+      "top": -20,
+      "left": 180,
+      "attrs": {
+        "color": "red"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 50,
+      "left": 140,
+      "attrs": {
+        "value": "220"
+      }
+    }
+  ],
+  "connections": [
+    ["pot:VCC", "esp:3V3", "red", []],
+    ["pot:GND", "esp:GND.1", "black", []],
+    ["pot:SIG", "esp:D34", "green", []],
+    ["esp:D26", "r1:1", "green", []],
+    ["r1:2", "led:A", "green", []],
+    ["led:C", "esp:GND.2", "black", []],
+    ["esp:TX0", "$serialMonitor:RX", "", []],
+    ["esp:RX0", "$serialMonitor:TX", "", []]
+  ],
+  "dependencies": {}
+}

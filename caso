@@ -1,45 +1,158 @@
 Enunciado:
-Caso NutriPet
-NutriPet, portal regional y portal de soporte es una empresa tecnológica especializada en soluciones inteligentes
-para el cuidado de mascotas, alimentación automatizada y monitoreo del hogar. A través de su ecosistema
-conectado y la NutriPet App (disponible para plataformas móviles y herramientas de escritorio/soporte), los usuarios
-supervisan y gestionan en tiempo real los niveles de agua, el peso del alimento y los horarios de dispensado.
-Actualmente, NutriPet desea introducir el NutriPet FeedStation Node F1, un controlador IoT compacto de
-dispensado y control de porciones local, diseñado para estaciones de alimentación domésticas.
-Como parte del ecosistema de aplicaciones ofrece NutriPet Mobile Application:
-Apple AppStore: https://apps.apple.com/[ruta-de-la-app]
-Google PlayStore: https://play.google.com/store/apps/details?id=[id-de-la-app]
-Igualmente ofrece una red de canales comerciales en diferentes países, como la plataforma de e-commerce
-https://[tienda-local] o la plataforma https://[portal-global], donde también expone canales de soporte e
-información técnica de los productos. Por otro lado, para los developers e integradores ofrece https://[portal-
-developers].
-Actualmente, NutriPet desea introducir el NutriPet FeedStation Node F1, un controlador IoT compacto de
-dispensado y control de porciones local, diseñado para estaciones de alimentación domésticas.
-El dispositivo está basado en un ESP32 e incluye:
-• Dos sensores de distancia ultrasónicos (UltrasonicSensor, HC-SR04):
-1. Water Tank Level Sensor: ubicado en la parte superior del tanque de agua (apuntando hacia abajo)
-para medir el nivel del depósito. El tanque tiene una altura total de 30 cm y una capacidad máxima de
-2500 mL (equivalente a 2.5 L). Cuando está lleno, el sensor marca 4 cm. Cuando el tanque está vacío,
-el display debe mostrar “Empty”. En modo “Empty”, el sistema bloquea la activación del servomotor
-de dispensado hasta que el tanque sea reabastecido.
-2. Pet Proximity Sensor: instalado en el marco frontal de la estación (apuntando en línea paralela al plato
-de alimento) para detectar la proximidad de una mascota o usuario a 20 cm o menos.
-• Un servomotor (ServoMotor): actúa como compuerta mecánica de dispensado de alimento hacia el plato.
-• Un amplificador de celda de carga (LoadCellAmplifier, 5 kg / HX711): ubicado en la base del plato de
-alimento para medir el peso del alimento en gramos (Grams). La capacidad nominal máxima del soporte es
-1000 g (1 kg), y el fabricante recomienda operar con una carga útil máxima del 80% (800 g). Si la carga
-medida está por debajo del 20% (200 g) y el Pet Proximity Sensor detecta proximidad a 20 cm o menos, se
-activa el servomotor de dispensado hasta alcanzar el 80% (800 g) de carga nominal asignada.
-• Un display digital 16x2 I2C (CharacterLcdDisplay): muestra el nivel del tanque en porcentaje (%) y el peso
-del plato en gramos (Grams), además del estado “Empty” cuando el tanque esté vacío.
-• Telemetría / Tracking de operación (TelemetryPackage): el dispositivo registra métricas de operación para
-el Device Maker (ciclos de dispensado, estado del tanque, eventos de proximidad y transiciones de modo).
+Caso Iron Mountain
+Iron Mountain (https://www.ironmountain.com/) es líder global en gestión de información y almacenamiento seguro de
+documentos físicos, medios y activos digitales, y custodia archivos críticos de empresas, entidades financieras y
+organismos públicos.
+Ante la exigencia de conservar durante décadas archivos históricos, documentos legales y soportes magnéticos,
+mantener condiciones ambientales estables y bóvedas correctamente selladas es determinante para evitar moho,
+deformación del papel, degradación de los medios y pérdida del valor probatorio de los registros, así como
+incumplimientos de los contratos de custodia.
+Para atender este desafío, Iron Mountain desarrolla el VaultSentinel Edge Monitor, un dispositivo IoT con
+procesamiento en el borde (edge-computing) diseñado para supervisar y proteger bóvedas de archivo y salas de
+medios en centros de custodia. Este dispositivo actúa como un nodo de inteligencia local que evalúa en tiempo real
+la presencia de personal autorizado, el estado de cierre de la puerta de la bóveda y de la compuerta del ducto de
+aire, y el comportamiento térmico-higrométrico de la sala, activando la deshumidificación auxiliar y reportando
+telemetría para prevenir el deterioro de los registros. Se integra con Iron Mountain InSight DXP
+(https://www.ironmountain.com/services/insight-digital-experience-platform), la plataforma de contenido inteligente en la
+nube de Iron Mountain, que unifica activos físicos y digitales y ofrece visibilidad remota del inventario custodiado,
+gobernanza de registros, gestión de alertas y flujos de trabajo de custodia. Se integra además con el WMS
+(Warehouse Management System), un sistema de control operativo utilizado en centros de custodia para coordinar
+ubicaciones de cajas, solicitudes de recuperación, rondas de acceso y disponibilidad de bóvedas.
+Solution Features
+El sistema se construye sobre un microcontrolador ESP32. Incorpora los siguientes periféricos en una carcasa
+compacta:
+• 2 Pushbuttons (wokwi-pushbutton-6mm):
+o Botón de Inicio de Acceso (StartAccessButton): Abre una sesión de acceso autorizado del personal a
+la bóveda.
+o Botón de Cierre de Acceso (EndAccessButton): Cierra explícitamente la sesión de acceso activa y
+lleva el nodo a un modo operativo de bajo consumo.
+• 1 Temperature & Humidity Sensor (DHT22 / DHT): Mide la temperatura (temperatureC) y la humedad
+relativa (humidityPct) del ambiente de la bóveda para el análisis de conservación documental y de riesgo
+de moho.
+• 2 Ultrasonic Sensor (HC-SR04): Dos unidades asignadas a la puerta de la bóveda y a la compuerta del ducto
+de aire, que miden distancia/desplazamiento para detectar apertura o cierre defectuoso.
+• 1 Relay Module (wokwi-relay-module): Actuador de potencia/enclavamiento para activar la deshumidificación
+o ventilación auxiliar, o aislar la carga eléctrica de la bóveda ante condiciones anómalas.
+• 1 Character LCD Display (LCD-1602 I2C): Muestra el estado del nodo, el índice de estabilidad ambiental del
+archivo (AEI) y el modo de operación.
+Operation Modes
+El sistema administra su consumo y disponibilidad exclusivamente a partir de transiciones guiadas por eventos de
+entrada y lecturas de sensores (sin temporizadores de inactividad ni escalamiento por tiempo, modelado como
+modo operativo activo del Device en ejecución continua, sin deep sleep del MCU):
+Página 3 de 10
+• ACTIVE: Operación completa mientras la sesión de acceso permanezca abierta (accessActive == true). Los
+sensores se leen con alta frecuencia (a través de SamplingScheduler con constantes que respetan
+MINIMUM_SAMPLING_INTERVAL_IN_MILLISECONDS) y la telemetría se transmite de forma activa.
+• STAND_BY: Se activa de forma explícita con el evento de fin de sesión (EndAccessButton presionado,
+accessActive == false) o por la condición inicial de arranque en reposo. Se apaga la retroiluminación de la
+pantalla (Backlight) y se disminuye la tasa de lectura de sensores (mediante SamplingScheduler respetando los
+intervalos mínimos permitidos) para reducir el consumo de energía sin interrumpir la evaluación de eventos
+y sensores ni el envío periódico de telemetría.
+Todo cambio de modo o de estado debe encauzarse mediante Events, Commands y Command Handlers dentro del flujo
+CQRS del Device ejecutado en la tarea de muestreo (sampler task), dejando la lógica de red/MQTT aislada en la tarea
+de red y evitando lógica de comportamiento o bloqueos en loop().
+System States
+El VaultSentinel Edge Monitor funciona como una máquina de estados determinista, estrictamente guiada por
+eventos (event-driven). El software debe implementar transiciones explícitas entre los estados siguientes y
+respetar las reglas de precedencia:
+Estado Descripción Transición / Disparador basado en Eventos
+ACTIVE Dispositivo plenamente operativo
+durante un acceso autorizado o una
+vigilancia activa de la bóveda.
+Disparado por el evento de pulsación en
+StartAccessButton (accessActive = true); restablece
+Backlight = ON (salvo que una alerta activa ya lo
+mantenga encendido) y actualiza de inmediato el
+estado y la pantalla.
+STAND_BY Modo operativo de bajo consumo. Disparado por el evento de pulsación en
+EndAccessButton (accessActive = false) o por el estado
+inicial de reposo; disminuye la frecuencia de lectura y
+apaga Backlight (siempre que no exista un
+evento/condición activa de FAULT o ERROR).
+FAULT Anomalía de cierre/ventilación detectada
+(puerta o compuerta del ducto abierta o
+desajustada) o riesgo severo de moho
+por condensación. El sistema continúa
+monitoreando.
+Disparado por el evento de lectura cuando
+UltrasonicSensor (puerta de la bóveda o compuerta del
+ducto) > 45 cm, o cuando humidityPct > 60.0 con
+temperatureC > 22.0. Vuelve al estado operativo
+(ACTIVE/STAND_BY) al desaparecer ambas
+condiciones.
+ERROR Condición crítica de temperatura o falla
+simultánea de sellado y ambiente
+interior. Se activa el RelayModule de
+respaldo/enclavamiento.
+Disparado por el evento de lectura cuando
+temperatureC > 26.0 o temperatureC < 10.0, o cuando se
+presenta la condición compuesta simultánea de
+puerta o compuerta abierta (UltrasonicSensor > 45 cm
+en cualquiera de las dos unidades) y
+humedad/temperatura elevadas (humidityPct > 60.0 &&
+temperatureC > 22.0).
+(Nota de precedencia y visibilidad:
+ERROR prevalece sobre
+FAULT, y
+FAULT prevalece sobre
+ACTIVE/
+STAND_BY
+mientras persista el evento/condición disparadora. Al procesar el evento de paso a STAND_BY, si existe una
+condición activa de
+FAULT o ERROR, se prioriza la señalización/alerta crítica y se mantiene
+Backlight = ON para
+garantizar visibilidad).
+Página 4 de 10
+Telemetry
+Para la integración con el WMS (Warehouse Management System) y Iron Mountain InSight DXP, el dispositivo
+publica un JSON mediante MqttGatewayClient (por medio de TelemetryPackage y la tarea de red, sin bloquear la
+sampler task) cada 15 segundos:
+deviceMacAddress, operationMode, accessActive, archiveEnvironmentIndex, systemState, relayEngaged, createdAt
+donde createdAt corresponde a la fecha y hora actuales y relayEngaged señala si el RelayModule se encuentra
+energizado.
+Logic and Display Invariants
+• Cálculo del Archive Environment Index (AEI, escala 0–100):
+Se fija la temperatura nominal de conservación del archivo en 18.0 ∘C y se aplica una penalización adicional por
+humedad elevada cuando humidityPct > 50.0:
+baseScore =
+100.
+0 − |temperatureC −
+18.
+0|
+8.
+0 ⋅
+100.
+0
+humidityPenalty = max(
+0.
+0, (humidityPct −
+50.
+0) ⋅
+0.
+5)
+AEI = clamp
+0..
+100(baseScore − humidityPenalty)
+(Si |temperatureC − 18.0| ≥ 8.0 ∘C, baseScore = 0; si temperatureC = 18.0 ∘C y humidityPct ≤ 50.0, AEI = 100).
+• Invariantes de Display:
+o Cuando está en ACTIVE (sin FAULT ni ERROR): la Línea 1 muestra "ACCESS ON | [AEI]%" y Backlight
+= ON.
+o Cuando está en STAND_BY (sin FAULT ni ERROR activos): Backlight = OFF. Si hay FAULT o ERROR
+activo, se conserva Backlight = ON para garantizar la visibilidad de la alerta.
+o Cuando está en FAULT (sin ERROR): la Línea 2 muestra "ALERT: VAULT OPEN" (si el disparo fue
+por UltrasonicSensor > 45 cm) o "ALERT: MOLD RISK" (si el disparo fue por condensación humidityPct
+> 60.0 && temperatureC > 22.0), conservando Backlight = ON.
+o Cuando está en ERROR: la Línea 1 muestra "!! CRIT CLIMATE !!" (si el disparo fue por temperatura
+fuera del rango 10.0..26.0 °C) o "!! VAULT FAIL !!" (si fue por la falla compuesta simultánea), con
+Backlight = ON, y RelayModule energizado (relayEngaged == true). Al salir de ERROR hacia un
+estado no crítico, RelayModule se desenergiza (relayEngaged == false).
+Solution Technical constraints
 Technical constraints:
 • El prototipo debe elaborarse con Wokwi y la programación debe ser con Arduino sketch (C++) aplicando
 Object-Oriented Programming y basado en Modest IoT Nano Framework para el Embedded Application,
 creando clases y objetos para representar el estado y comportamiento de los diversos tipos de sensors y
-actuators en el device.
-Página 3 de 7
+actuators (solo para el caso de sensors o actuators que no existen aún en el Nano Framework) en el
+device.
 • El contenido de sketch.ino debería enfocarse en la generación de instancia de un objeto de tipo Device e
 invocar al comportamiento correspondiente en los métodos setup() y loop() (no debería haber lógica de
 comportamiento en loop, solo la instrucción para inhibir el loop, tal como se ha realizado en ejemplos de
@@ -47,36 +160,46 @@ clase).
 • Aplique convenciones de nomenclatura en inglés, con principios, patrones y buenas prácticas de diseño
 de software orientado a objetos.
 • Declare constantes para evitar los magic string y magic number anti-patterns.
+Página 5 de 10
 • Documente con comentarios en inglés sus archivos de código fuente con las convenciones de Doxygen
 (ver Doxygen: Documenting the code en referencias).
+• El MAC Address debe ser personalizado, utilizando un generador aleatorio de MAC Address donde el MAC
+Address Prefix sean los 4 últimos dígitos de su código de estudiante (ver utilidad en línea en referencias
+adicionales). El simulador de ESP32 cuenta con el atributo macAddress para asignar un valor
+personalizado (ver ESP32 Simulator | Changing the MAC address en referencias adicionales).
+• Aplique convenciones de nomenclatura en inglés, con principios, patrones y buenas prácticas de diseño
+de software orientado a objetos, aplicando el approach de ModestIoT incluyendo descendientes de
+Sensor, Actuator según se requiera, con Commands, Events, Command Handlers, Query Handlers.
+• Documente con comentarios en inglés cada uno de sus archivos de código fuente. Además incluya title
+blocks (ver lo referente a Explanation of Code en el Arduino Style Guide for Writing Content en la sección
+de Referencias).
 • Al inicio de la ejecución debe mostrarse en consola la información de la empresa, así como sus nombres y
-apellidos como developer miembro del equipo de NutriPet. Considere en sus objetos y archivo sketch el
-código necesario para describir y demostrar los modos de operación y actualización de estado requeridos
-en el IoT Device.
+apellidos como developer miembro del equipo de la empresa del caso. Considere en su sketch el código
+necesario para describir y demostrar los modos de operación y actualización de estado requeridos en el
+IoT Device.
 • Exporte el proyecto de Wokwi y empaquete el mismo como un archivo .zip. (único formato válido) con el
-nombre pc2<NRC>-u<código-estudiante>.zip (por ejemplo, pc28733u201621873.zip).
-• Suba dos archivos: El archivo upc-pre-202620-1asi0572-pc2-file_v1.pptx con sus respuestas (renombrado
-como pc2<NRC>u<código-estudiante>-file.pptx, por ejemplo pc28733u201621873-file.pptx, sin
-empaquetar) y el archivo .zip con el proyecto de solución de Wokwi, en la Actividad indicada para la
-Práctica calificada.
+nombre eb<NRC>u<código-estudiante>.zip (por ejemplo, eb8733u201621873.zip).
+• Suba dos archivos: El archivo upc-pre-202620-1asi0572-examen-final-file_v1.pptx con sus respuestas
+(renombrado como eb<NRC>u<código-estudiante>-file.pptx, por ejemplo eb8733u201621873-file.pptx,
+sin empaquetar) y el archivo .zip con el proyecto de solución de Wokwi, en la Actividad indicada para el
+Examen final.
 En Wokwi, el archivo libraries.txt debe contener:
 # Wokwi Library List
 # See https://docs.wokwi.com/guides/libraries
-ArduinoJson
 MQTT
 Modest-IoT-Nano-Framework
 Nota: Cree su proyecto. No se permite refactoring de proyectos previos salvo el caso en que la evaluación
-incluya un proyecto base. Solo se considerará aptas para revisión y calificación soluciones con archivos
-creados integramente durante el horario de la evaluación. Solo se permite el uso del asistente para
-completar instrucciones durante la edición del IDE de Arduino, JetBrains CLion, o el editor integrado de
-Wokwi. No se permite AI Agentic Development de ningún tipo. Debe cumplir las indicaciones sobre Control
-de Versiones y Autoría.
+incluya un proyecto base. Solo se considerará aptas para revisión y calificación soluciones con archivos creados
+integramente durante el horario de la evaluación. Solo se permite el uso del asistente para completar
+instrucciones durante la edición del IDE de Arduino, JetBrains CLion, o el editor integrado de Wokwi. No se
+permite AI Agentic Development de ningún tipo. Debe cumplir las indicaciones sobre Control de Versiones y
+Autoría.
 En base al caso:
 Pregunta 1 (5 p.).
 Bajo el marco de los 12 pasos del IoT System Design Steps (ver Anexo A), elabore el Definition of application service
 layer requirements (requisitos relacionados con la capa de servicio de la aplicación). Aquí considere a) Definición
 de la interfaz de usuario para cada servicio prestado (dependiendo del servicio la aplicación para dicho servicio
-podría requerir una interfaz gráfica para móvil, o tablet o desktop o más de un tipo).
+podría requerir una interfaz gráfica para web, móvil, o tablet, o desktop, o consola, o más de un tipo).
 Pregunta 2 (15 p.)
-Cree un nuevo proyecto en Wokwi y desarrolle un prototipo que satisfaga los requisitos planteados para el
-NutriPet FeedStation Node F1.
+Cree un nuevo proyecto en Wokwi y desarrolle un prototipo que satisfaga los requisitos planteados y technical
+constraints para el Embedded Application del IoT Device solicitado en el caso

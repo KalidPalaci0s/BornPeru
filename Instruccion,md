@@ -1,4 +1,4 @@
 # Pasos 
 
 1. Agregar esta libreria en wokwi Modest-IoT-Nano-Framework, las buscas y la agregas donde dice library manager
-2. Agregar los archivos que subire 
+2. Agregar los archivos que subire , REEMPLAZA el .ino que hay al crear el proyecto, el diagram.json tambien reeemplazar por el mio y agregas los 2 archivos, cpp y .h
